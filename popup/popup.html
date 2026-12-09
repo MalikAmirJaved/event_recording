@@ -16,30 +16,42 @@
   </header>
 
   <section class="panel">
-    <h2>Click points</h2>
-    <p class="hint">Pick spots on the page, then start auto-click. Chrome may show a brief “debugging” bar — that is required for real clicks.</p>
+    <h2>Sequence</h2>
+    <p class="hint">Build steps in order: click areas and paste sentences. Chrome may show a “debugging” bar while running.</p>
     <div class="row">
-      <button id="btnPick" type="button" class="btn primary">Pick area</button>
+      <button id="btnPick" type="button" class="btn primary">Add click</button>
+      <button id="btnEnter" type="button" class="btn ghost">Add Enter</button>
+    </div>
+    <div class="row" style="margin-top: 8px">
       <button id="btnClear" type="button" class="btn ghost">Clear all</button>
     </div>
-    <ul id="pointList" class="point-list"></ul>
-    <p id="emptyState" class="empty">No click points yet.</p>
+
+    <div class="text-add">
+      <label class="field">
+        <span>Sentence to paste</span>
+        <textarea id="textInput" rows="3" placeholder="Type the sentence to paste…"></textarea>
+      </label>
+      <label class="field checkbox">
+        <input id="replaceInput" type="checkbox" checked />
+        <span>Select all before paste</span>
+      </label>
+      <button id="btnAddText" type="button" class="btn primary">Add paste step</button>
+    </div>
+
+    <ol id="stepList" class="step-list"></ol>
+    <p id="emptyState" class="empty">No steps yet. Add a click or a paste.</p>
   </section>
 
   <section class="panel">
-    <h2>Auto-click settings</h2>
+    <h2>Playback</h2>
     <label class="field">
-      <span>Interval (ms)</span>
+      <span>Delay between steps (ms)</span>
       <input id="intervalInput" type="number" min="100" step="50" value="1000" />
     </label>
     <label class="field">
-      <span>Repeat count</span>
-      <input id="repeatInput" type="number" min="0" step="1" value="0" />
-      <small>0 = run until stopped</small>
-    </label>
-    <label class="field checkbox">
-      <input id="cycleInput" type="checkbox" checked />
-      <span>Cycle through all points</span>
+      <span>Loop count</span>
+      <input id="repeatInput" type="number" min="0" step="1" value="1" />
+      <small>How many times to run the full sequence. 0 = until stopped</small>
     </label>
     <div class="row">
       <button id="btnStart" type="button" class="btn success" disabled>Start</button>

@@ -9,7 +9,6 @@
   --success: #059669;
   --danger: #dc2626;
   --warn: #d97706;
-  --radius: 10px;
   --font: "Segoe UI", system-ui, sans-serif;
 }
 
@@ -19,7 +18,7 @@
 
 body {
   margin: 0;
-  width: 320px;
+  width: 340px;
   color: var(--text);
   background: linear-gradient(165deg, #0f172a 0%, #134e4a 120%);
   font: 13px/1.45 var(--font);
@@ -141,53 +140,81 @@ body {
   background: #b91c1c;
 }
 
-.point-list {
-  list-style: none;
-  margin: 10px 0 0;
-  padding: 0;
-  max-height: 140px;
-  overflow-y: auto;
+.text-add {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.point-list:empty {
+.text-add .btn {
+  width: 100%;
+  flex: none;
+}
+
+.step-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  counter-reset: step;
+}
+
+.step-list:empty {
   display: none;
 }
 
-.point-item {
+.step-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
   padding: 8px;
   margin-bottom: 6px;
   background: rgba(15, 23, 42, 0.55);
   border: 1px solid var(--border);
   border-radius: 8px;
+  counter-increment: step;
 }
 
-.point-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #fbbf24;
+.step-num {
   flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #fbbf24;
 }
 
-.point-meta {
+.step-item.type .step-num {
+  background: #67e8f9;
+}
+
+.step-item.key .step-num {
+  background: #c4b5fd;
+}
+
+.step-meta {
   flex: 1;
   min-width: 0;
 }
 
-.point-meta strong {
+.step-meta strong {
   display: block;
   font-size: 12px;
 }
 
-.point-meta span {
+.step-meta span {
   color: var(--muted);
   font-size: 11px;
+  word-break: break-word;
+  white-space: pre-wrap;
 }
 
-.point-item button {
+.step-item button {
   border: none;
   background: transparent;
   color: var(--muted);
@@ -197,7 +224,7 @@ body {
   padding: 2px 4px;
 }
 
-.point-item button:hover {
+.step-item button:hover {
   color: #fca5a5;
 }
 
@@ -223,7 +250,8 @@ body {
   color: var(--muted);
 }
 
-.field input[type="number"] {
+.field input[type="number"],
+.field textarea {
   width: 100%;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -231,9 +259,11 @@ body {
   background: rgba(15, 23, 42, 0.65);
   color: var(--text);
   font: inherit;
+  resize: vertical;
 }
 
-.field input[type="number"]:focus {
+.field input[type="number"]:focus,
+.field textarea:focus {
   outline: 2px solid rgba(13, 148, 136, 0.45);
   border-color: var(--accent);
 }

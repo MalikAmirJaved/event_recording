@@ -1,26 +1,34 @@
 const els = {
   statusBadge: document.getElementById("statusBadge"),
   btnPick: document.getElementById("btnPick"),
+  btnEnter: document.getElementById("btnEnter"),
   btnClear: document.getElementById("btnClear"),
+  btnAddText: document.getElementById("btnAddText"),
   btnStart: document.getElementById("btnStart"),
   btnStop: document.getElementById("btnStop"),
-  pointList: document.getElementById("pointList"),
+  stepList: document.getElementById("stepList"),
   emptyState: document.getElementById("emptyState"),
+  textInput: document.getElementById("textInput"),
+  replaceInput: document.getElementById("replaceInput"),
   intervalInput: document.getElementById("intervalInput"),
   repeatInput: document.getElementById("repeatInput"),
-  cycleInput: document.getElementById("cycleInput"),
   runInfo: document.getElementById("runInfo"),
 };
 
 let state = {
-  points: [],
+  steps: [],
   intervalMs: 1000,
-  repeatCount: 0,
-  cycle: true,
+  repeatCount: 1,
   picking: false,
   running: false,
-  clicksDone: 0,
+  stepsDone: 0,
 };
+
+function truncate(text, max = 48) {
+  const value = String(text || "").replace(/\s+/g, " ").trim();
+  if (value.length <= max) return value;
+  return `${value.slice(0, max - 1)}…`;
+}
 
 async function getActiveTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -58,26 +66,42 @@ function setBadge(mode) {
   }
 }
 
-function renderPoints() {
-  els.pointList.innerHTML = "";
-  els.emptyState.classList.toggle("hidden", state.points.length > 0);
-  els.btnStart.disabled = state.points.length === 0 || state.running;
+function renderSteps() {
+  els.stepList.innerHTML = "";
+  els.emptyState.classList.toggle("hidden", state.steps.length > 0);
+  els.btnStart.disabled = state.steps.length === 0 || state.running;
   els.btnStop.disabled = !state.running;
   els.btnPick.disabled = state.running;
-  els.btnClear.disabled = state.points.length === 0 || state.running;
+  els.btnEnter.disabled = state.running;
+  els.btnAddText.disabled = state.running;
+  els.btnClear.disabled = state.steps.length === 0 || state.running;
+  els.textInput.disabled = state.running;
+  els.replaceInput.disabled = state.running;
 
-  state.points.forEach((point, index) => {
+  state.steps.forEach((step, index) => {
     const li = document.createElement("li");
-    li.className = "point-item";
+    li.className = `step-item ${step.type}`;
+    let title = "Step";
+    let detail = "";
+    if (step.type === "click") {
+      title = "Click";
+      detail = `x ${Math.round(step.x)}, y ${Math.round(step.y)}`;
+    } else if (step.type === "type") {
+      title = "Paste text";
+      detail = truncate(step.text);
+    } else if (step.type === "key") {
+      title = "Press key";
+      detail = step.key || "Enter";
+    }
     li.innerHTML = `
-      <span class="point-dot" aria-hidden="true"></span>
-      <div class="point-meta">
-        <strong>Point ${index + 1}</strong>
-        <span>x ${Math.round(point.x)}, y ${Math.round(point.y)}</span>
+      <span class="step-num" aria-hidden="true">${index + 1}</span>
+      <div class="step-meta">
+        <strong>${title}</strong>
+        <span>${detail}</span>
       </div>
-      <button type="button" title="Remove" data-index="${index}" aria-label="Remove point">×</button>
+      <button type="button" title="Remove" data-index="${index}" aria-label="Remove step">×</button>
     `;
-    els.pointList.appendChild(li);
+    els.stepList.appendChild(li);
   });
 }
 
@@ -85,44 +109,37 @@ async function persistSettings() {
   await chrome.storage.local.set({
     intervalMs: state.intervalMs,
     repeatCount: state.repeatCount,
-    cycle: state.cycle,
   });
 }
 
 async function loadState() {
-  const stored = await chrome.storage.local.get([
-    "intervalMs",
-    "repeatCount",
-    "cycle",
-  ]);
+  const stored = await chrome.storage.local.get(["intervalMs", "repeatCount"]);
   state.intervalMs = stored.intervalMs ?? 1000;
-  state.repeatCount = stored.repeatCount ?? 0;
-  state.cycle = stored.cycle ?? true;
+  state.repeatCount = stored.repeatCount ?? 1;
   els.intervalInput.value = String(state.intervalMs);
   els.repeatInput.value = String(state.repeatCount);
-  els.cycleInput.checked = state.cycle;
 
   try {
     const res = await sendToTab({ type: "ER_GET_STATE" });
     if (res) {
-      state.points = res.points || [];
+      state.steps = res.steps || [];
       state.picking = !!res.picking;
       state.running = !!res.running;
-      state.clicksDone = res.clicksDone || 0;
+      state.stepsDone = res.stepsDone || 0;
     }
   } catch {
-    state.points = [];
+    state.steps = [];
     state.picking = false;
     state.running = false;
   }
 
   setBadge(state.running ? "running" : state.picking ? "picking" : "idle");
   els.runInfo.textContent = state.running
-    ? `Auto-clicking… ${state.clicksDone} click(s)`
+    ? `Running… ${state.stepsDone} step(s)`
     : state.picking
-      ? "Click anywhere on the page to add a point"
+      ? "Click on the page to add a click step"
       : "Ready";
-  renderPoints();
+  renderSteps();
 }
 
 els.btnPick.addEventListener("click", async () => {
@@ -130,27 +147,60 @@ els.btnPick.addEventListener("click", async () => {
     await sendToTab({ type: "ER_START_PICK" });
     state.picking = true;
     setBadge("picking");
-    els.runInfo.textContent = "Click anywhere on the page to add a point";
+    els.runInfo.textContent = "Click on the page to add a click step";
     window.close();
   } catch (err) {
     els.runInfo.textContent = err.message || "Cannot pick on this page";
   }
 });
 
-els.btnClear.addEventListener("click", async () => {
-  await sendToTab({ type: "ER_CLEAR_POINTS" });
-  state.points = [];
-  renderPoints();
-  els.runInfo.textContent = "All points cleared";
+els.btnEnter.addEventListener("click", async () => {
+  try {
+    const res = await sendToTab({ type: "ER_ADD_KEY", key: "Enter" });
+    state.steps = res?.steps || [];
+    renderSteps();
+    els.runInfo.textContent = "Enter key step added";
+  } catch (err) {
+    els.runInfo.textContent = err.message || "Could not add Enter step";
+  }
 });
 
-els.pointList.addEventListener("click", async (event) => {
+els.btnAddText.addEventListener("click", async () => {
+  const text = els.textInput.value;
+  if (!String(text || "").length) {
+    els.runInfo.textContent = "Enter a sentence first";
+    els.textInput.focus();
+    return;
+  }
+  try {
+    const res = await sendToTab({
+      type: "ER_ADD_TYPE",
+      text,
+      replace: els.replaceInput.checked,
+    });
+    state.steps = res?.steps || [];
+    els.textInput.value = "";
+    renderSteps();
+    els.runInfo.textContent = "Paste step added";
+  } catch (err) {
+    els.runInfo.textContent = err.message || "Could not add text step";
+  }
+});
+
+els.btnClear.addEventListener("click", async () => {
+  await sendToTab({ type: "ER_CLEAR_STEPS" });
+  state.steps = [];
+  renderSteps();
+  els.runInfo.textContent = "Sequence cleared";
+});
+
+els.stepList.addEventListener("click", async (event) => {
   const btn = event.target.closest("button[data-index]");
   if (!btn || state.running) return;
   const index = Number(btn.dataset.index);
-  const res = await sendToTab({ type: "ER_REMOVE_POINT", index });
-  state.points = res?.points || [];
-  renderPoints();
+  const res = await sendToTab({ type: "ER_REMOVE_STEP", index });
+  state.steps = res?.steps || [];
+  renderSteps();
 });
 
 els.intervalInput.addEventListener("change", async () => {
@@ -167,26 +217,20 @@ els.repeatInput.addEventListener("change", async () => {
   await persistSettings();
 });
 
-els.cycleInput.addEventListener("change", async () => {
-  state.cycle = els.cycleInput.checked;
-  await persistSettings();
-});
-
 els.btnStart.addEventListener("click", async () => {
   await persistSettings();
   const res = await sendToTab({
     type: "ER_START",
     intervalMs: state.intervalMs,
     repeatCount: state.repeatCount,
-    cycle: state.cycle,
   });
   if (res?.ok) {
     state.running = true;
     state.picking = false;
-    state.clicksDone = 0;
+    state.stepsDone = 0;
     setBadge("running");
-    els.runInfo.textContent = "Auto-clicking…";
-    renderPoints();
+    els.runInfo.textContent = "Running sequence…";
+    renderSteps();
   } else {
     els.runInfo.textContent = res?.error || "Could not start";
   }
@@ -196,26 +240,27 @@ els.btnStop.addEventListener("click", async () => {
   await sendToTab({ type: "ER_STOP" });
   state.running = false;
   setBadge("idle");
-  els.runInfo.textContent = `Stopped after ${state.clicksDone} click(s)`;
-  renderPoints();
+  els.runInfo.textContent = `Stopped after ${state.stepsDone} step(s)`;
+  renderSteps();
 });
 
 chrome.runtime.onMessage.addListener((message) => {
-  if (message?.type === "ER_POINTS_UPDATED") {
-    state.points = message.points || [];
-    renderPoints();
+  if (message?.type === "ER_STEPS_UPDATED") {
+    state.steps = message.steps || [];
+    renderSteps();
   }
   if (message?.type === "ER_STATUS") {
     state.running = !!message.running;
     state.picking = !!message.picking;
-    state.clicksDone = message.clicksDone || 0;
+    state.stepsDone = message.stepsDone || 0;
+    if (message.steps) state.steps = message.steps;
     setBadge(state.running ? "running" : state.picking ? "picking" : "idle");
     els.runInfo.textContent = state.running
-      ? `Auto-clicking… ${state.clicksDone} click(s)`
+      ? `Running… ${state.stepsDone} step(s)`
       : state.picking
-        ? "Click anywhere on the page to add a point"
-        : `Ready · ${state.clicksDone} click(s) last run`;
-    renderPoints();
+        ? "Click on the page to add a click step"
+        : `Ready · ${state.stepsDone} step(s) last run`;
+    renderSteps();
   }
 });
 

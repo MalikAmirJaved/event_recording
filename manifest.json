@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Event Recording",
-  "version": "1.1.0",
-  "description": "Record click areas on a page and auto-click them on a schedule.",
+  "version": "1.3.0",
+  "description": "Record click and paste-text sequences, then play them back automatically.",
   "permissions": ["storage", "activeTab", "scripting", "debugger"],
   "host_permissions": ["<all_urls>"],
   "action": {
